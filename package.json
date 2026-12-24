@@ -1,0 +1,5 @@
+{
+  "name": "synent-task5-todoapp-geleta",
+  "private": true,
+  "scripts": { "dev": "npx --yes vite --open" }
+}
