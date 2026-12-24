@@ -1,6 +1,6 @@
 /* Variables */
-:root{--bg:#0a1a33;--card:#0f2344;--field:#0a1a33;--text:#eef4ff;--muted:#9fb0cc;--line:rgb(255 255 255/.12);--accent:#14b8a6;--ok:#2dd4bf;--part:#fbbf24;--bad:#fb7185}
-[data-theme="light"]{--bg:#eef2f7;--card:#fff;--field:#f6f8fb;--text:#10213d;--muted:#52617a;--line:rgb(10 26 51/.14);--accent:#0f766e;--ok:#0f766e;--part:#a16207;--bad:#be123c}
+:root{--bg:#0a1a33;--card:#0f2344;--field:#0a1a33;--text:#eef4ff;--muted:#9fb0cc;--line:rgb(255 255 255/.12);--accent:#14b8a6;--ok:#2dd4bf;--part:#fbbf24;--bad:#fb7185;--done:#4ade80}
+[data-theme="light"]{--bg:#eef2f7;--card:#fff;--field:#f6f8fb;--text:#10213d;--muted:#52617a;--line:rgb(10 26 51/.14);--accent:#0f766e;--ok:#0f766e;--part:#a16207;--bad:#be123c;--done:#15803d}
 
 /* Base */
 *,*::before,*::after{box-sizing:border-box}
@@ -72,7 +72,9 @@ main{width:100%;max-width:72rem;padding:2rem clamp(1rem,3vw,2.5rem)}
 .task>input{width:1.2rem;height:1.2rem;flex:none;accent-color:var(--accent)}
 .task label{flex:1;min-width:0;overflow-wrap:anywhere}
 .task small{display:block;color:var(--muted)}
-.task.done label{color:var(--muted);text-decoration:line-through}
+.task.done{border-color:var(--done);background:rgb(34 197 94/.14)}
+.task.done label,.task.done small{color:var(--done)}
+.task.done>input{accent-color:var(--done)}
 .task form{display:flex;flex:1;flex-wrap:wrap;gap:.4rem}
 .empty{padding:1.5rem 0;text-align:center;color:var(--muted)}
 

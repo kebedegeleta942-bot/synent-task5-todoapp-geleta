@@ -123,6 +123,7 @@ function taskItem(task) {
 
   const id = 'task-' + task.id;
   const meta = [task.section || 'General', task.date ? format(fromKey(task.date), { day: 'numeric', month: 'short' }) : 'No date'];
+  if (task.done) meta.push('✓ Completed');
   return el('li', { className: 'task' + (task.done ? ' done' : '') },
     el('input', {
       type: 'checkbox', id, checked: Boolean(task.done),
