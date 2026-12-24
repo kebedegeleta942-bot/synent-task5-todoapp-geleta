@@ -35,7 +35,7 @@ let notes = asList(load(KEYS.notes, [])).filter(n => n && typeof n.id === 'strin
 let sections = asList(load(KEYS.sections, DEFAULT_SECTIONS)).filter(s => typeof s === 'string');
 let theme = load(KEYS.theme, 'dark') === 'light' ? 'light' : 'dark';
 
-const today = toKey(new Date());
+let today = toKey(new Date());
 const state = {
   view: 'week', selected: today, month: new Date(new Date().getFullYear(), new Date().getMonth(), 1),
   section: 'All', status: 'all', editTask: null, editNote: null, postpone: null,
@@ -60,6 +60,10 @@ const button = (text, className, onclick, extra = {}) =>
   el('button', { type: 'button', textContent: text, className, onclick, ...extra });
 
 const chip = (text, pressed, onclick) => button(text, 'chip', onclick, { 'aria-pressed': String(pressed) });
+
+// A task's day decides what you can do with it. Tasks with no date are always open.
+const isPast = task => Boolean(task.date) && task.date < today;
+const isFuture = task => Boolean(task.date) && task.date > today;
 
 const tasksOn = key => tasks.filter(t => t.date === key);
 
@@ -93,13 +97,15 @@ function postponeTo(task, date) {
 function postponeMenu(task) {
   // Count from today if the task has no date or is already overdue.
   const from = fromKey(task.date && task.date > today ? task.date : today);
+  const earliest = isFuture(task) ? toKey(addDays(from, 1)) : today;
   const picker = el('input', {
-    type: 'date', min: today, 'aria-label': 'Postpone to a chosen date',
-    onchange() { if (picker.value >= today) postponeTo(task, picker.value); },
+    type: 'date', min: earliest, 'aria-label': 'Postpone to a chosen date',
+    onchange() { if (picker.value >= earliest) postponeTo(task, picker.value); },
   });
   return el('div', { className: 'postpone' },
     el('span', { textContent: 'Postpone to:' }),
-    button(task.date > today ? '+1 day' : 'Tomorrow', 'chip', () => postponeTo(task, toKey(addDays(from, 1)))),
+    isPast(task) && button('Today', 'chip', () => postponeTo(task, today)),
+    button(isFuture(task) ? '+1 day' : 'Tomorrow', 'chip', () => postponeTo(task, toKey(addDays(from, 1)))),
     button('+1 week', 'chip', () => postponeTo(task, toKey(addDays(from, 7)))),
     picker,
     button('Cancel', 'chip', () => { state.postpone = null; render(); }));
@@ -107,7 +113,7 @@ function postponeMenu(task) {
 
 function taskForm(date) {
   const text = el('input', { className: 'grow', placeholder: 'Add a task…', maxLength: 120, required: true, id: 'new-task', 'aria-label': 'New task' });
-  const day = el('input', { type: 'date', value: date, 'aria-label': 'Date (optional)' });
+  const day = el('input', { type: 'date', value: date, min: today, 'aria-label': 'Date (optional)' });
   const section = el('select', { 'aria-label': 'Section' },
     ...['General', ...sections].map(name => el('option', { textContent: name, value: name })));
   if (sections.includes(state.section)) section.value = state.section;
@@ -116,7 +122,7 @@ function taskForm(date) {
     className: 'add',
     onsubmit(event) {
       event.preventDefault();
-      if (!text.value.trim()) return;
+      if (!text.value.trim() || (day.value && day.value < today)) return;
       tasks.unshift({ id: newId(), text: text.value.trim(), done: false, date: day.value, section: section.value });
       commit();
       document.getElementById('new-task').focus();
@@ -125,14 +131,16 @@ function taskForm(date) {
 }
 
 function taskItem(task) {
-  if (state.editTask === task.id) {
+  const past = isPast(task);
+  const future = isFuture(task);
+  if (state.editTask === task.id && !past) {
     const text = el('input', { value: task.text, maxLength: 120, required: true, className: 'grow', 'aria-label': 'Task name' });
-    const day = el('input', { type: 'date', value: task.date || '', 'aria-label': 'Date' });
+    const day = el('input', { type: 'date', value: task.date || '', min: today, 'aria-label': 'Date' });
     const close = () => { state.editTask = null; render(); };
     const form = el('form', {
       onsubmit(event) {
         event.preventDefault();
-        if (!text.value.trim()) return;
+        if (!text.value.trim() || isPast(task) || (day.value && day.value < today)) return;
         task.text = text.value.trim();
         task.date = day.value;
         state.editTask = null;
@@ -148,19 +156,28 @@ function taskItem(task) {
   const meta = [task.section || 'General', task.date ? format(fromKey(task.date), { day: 'numeric', month: 'short' }) : 'No date'];
   if (task.postponed && !task.done) meta.push('⏰ Postponed');
   if (task.done) meta.push('✓ Completed');
-  const classes = ['task', task.done && 'done', task.important && 'important'].filter(Boolean).join(' ');
+  else if (past) meta.push('⚠ Missed: postpone to finish it');
+  else if (future) meta.push('🔒 Opens ' + format(fromKey(task.date), { day: 'numeric', month: 'short' }));
+  const classes = ['task', task.done && 'done', past && !task.done && 'missed', task.important && 'important'].filter(Boolean).join(' ');
   return el('li', { className: classes },
     el('input', {
-      type: 'checkbox', id, checked: Boolean(task.done),
-      onchange() { task.done = !task.done; commit(); document.getElementById(id)?.focus(); },
+      type: 'checkbox', id, checked: Boolean(task.done), disabled: past || future,
+      title: past ? 'This day is over' : future ? 'You can complete this on its day' : '',
+      onchange() {
+        if (isPast(task) || isFuture(task)) return render();
+        task.done = !task.done;
+        commit();
+        document.getElementById(id)?.focus();
+      },
     }),
     el('label', { htmlFor: id }, task.text, el('small', { textContent: meta.join(' · ') })),
-    button(task.important ? '★' : '☆', 'icon star', () => { task.important = !task.important; commit(); },
+    el('div', { className: 'actions' },
+    !past && button(task.important ? '★ Important' : 'Important', 'action star', () => { task.important = !task.important; commit(); },
       { 'aria-label': 'Important: ' + task.text, 'aria-pressed': String(Boolean(task.important)), title: 'Important' }),
-    !task.done && button('⏰', 'icon', () => { state.postpone = state.postpone === task.id ? null : task.id; render(); },
+    !task.done && button('Postpone', 'action', () => { state.postpone = state.postpone === task.id ? null : task.id; render(); },
       { 'aria-label': 'Postpone task: ' + task.text, title: 'Postpone' }),
-    button('✎', 'icon', () => { state.editTask = task.id; render(); }, { 'aria-label': 'Edit task: ' + task.text }),
-    button('✕', 'icon danger', () => { tasks = tasks.filter(t => t !== task); commit(); }, { 'aria-label': 'Delete task: ' + task.text }),
+    !past && button('Edit', 'action', () => { state.editTask = task.id; render(); }, { 'aria-label': 'Edit task: ' + task.text }),
+    button('Delete', 'action danger', () => { tasks = tasks.filter(t => t !== task); commit(); }, { 'aria-label': 'Delete task: ' + task.text })),
     state.postpone === task.id && !task.done && postponeMenu(task));
 }
 
@@ -176,7 +193,9 @@ function dayPanel() {
     el('div', { className: 'row' },
       el('h2', { textContent: format(fromKey(state.selected), { weekday: 'long', day: 'numeric', month: 'long' }) }),
       el('span', { className: 'muted', textContent: `${done}/${total} done` })),
-    taskForm(state.selected),
+    state.selected < today
+      ? el('p', { className: 'muted', textContent: 'This day is over, so it is read-only. Missed tasks can still be postponed.' })
+      : taskForm(state.selected),
     taskList(tasksOn(state.selected), 'No tasks for this day.'));
 }
 
@@ -322,9 +341,9 @@ function calendarView() {
   return el('div', { className: 'columns' },
     el('section', { className: 'panel' },
       el('div', { className: 'row' },
-        button('‹', 'icon', () => move(-1), { 'aria-label': 'Previous month' }),
+        button('‹ Previous', 'chip', () => move(-1), { 'aria-label': 'Previous month' }),
         el('h2', { textContent: format(first, { month: 'long', year: 'numeric' }) }),
-        button('›', 'icon', () => move(1), { 'aria-label': 'Next month' })),
+        button('Next ›', 'chip', () => move(1), { 'aria-label': 'Next month' })),
       el('div', { className: 'month' },
         ...['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'].map(d => el('b', { textContent: d })),
         ...Array.from({ length: blanks }, () => el('span')),
@@ -389,5 +408,16 @@ document.querySelectorAll('[data-view]').forEach(b => b.addEventListener('click'
   state.editTask = state.editNote = state.postpone = null;
   render();
 }));
+
+// If the app stays open past midnight, apply the new day's rules.
+function checkNewDay() {
+  const now = toKey(new Date());
+  if (now === today) return;
+  today = now;
+  state.editTask = state.postpone = null;
+  render();
+}
+setInterval(checkNewDay, 60000);
+document.addEventListener('visibilitychange', checkNewDay);
 
 render();
