@@ -12,6 +12,8 @@ Synent Technologies Web Development Internship, **Task 5**. A task manager built
 
 ## Features
 - Add, edit, delete and complete tasks
+- Mark tasks as important so they appear first
+- Postpone a task to tomorrow, next week or any date
 - Week view with daily progress
 - Sections (Study, Project, Personal or your own) and status filters
 - Notes with star, edit and delete

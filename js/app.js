@@ -38,7 +38,7 @@ let theme = load(KEYS.theme, 'dark') === 'light' ? 'light' : 'dark';
 const today = toKey(new Date());
 const state = {
   view: 'week', selected: today, month: new Date(new Date().getFullYear(), new Date().getMonth(), 1),
-  section: 'All', status: 'all', editTask: null, editNote: null,
+  section: 'All', status: 'all', editTask: null, editNote: null, postpone: null,
 };
 
 const view = document.getElementById('view');
@@ -82,6 +82,29 @@ function commit() {
 }
 
 /* ---------- Tasks ---------- */
+function postponeTo(task, date) {
+  task.date = date;
+  task.postponed = true;
+  state.postpone = null;
+  commit();
+}
+
+// Options shown under a task after pressing the clock button.
+function postponeMenu(task) {
+  // Count from today if the task has no date or is already overdue.
+  const from = fromKey(task.date && task.date > today ? task.date : today);
+  const picker = el('input', {
+    type: 'date', min: today, 'aria-label': 'Postpone to a chosen date',
+    onchange() { if (picker.value >= today) postponeTo(task, picker.value); },
+  });
+  return el('div', { className: 'postpone' },
+    el('span', { textContent: 'Postpone to:' }),
+    button(task.date > today ? '+1 day' : 'Tomorrow', 'chip', () => postponeTo(task, toKey(addDays(from, 1)))),
+    button('+1 week', 'chip', () => postponeTo(task, toKey(addDays(from, 7)))),
+    picker,
+    button('Cancel', 'chip', () => { state.postpone = null; render(); }));
+}
+
 function taskForm(date) {
   const text = el('input', { className: 'grow', placeholder: 'Add a task…', maxLength: 120, required: true, id: 'new-task', 'aria-label': 'New task' });
   const day = el('input', { type: 'date', value: date, 'aria-label': 'Date (optional)' });
@@ -123,19 +146,28 @@ function taskItem(task) {
 
   const id = 'task-' + task.id;
   const meta = [task.section || 'General', task.date ? format(fromKey(task.date), { day: 'numeric', month: 'short' }) : 'No date'];
+  if (task.postponed && !task.done) meta.push('⏰ Postponed');
   if (task.done) meta.push('✓ Completed');
-  return el('li', { className: 'task' + (task.done ? ' done' : '') },
+  const classes = ['task', task.done && 'done', task.important && 'important'].filter(Boolean).join(' ');
+  return el('li', { className: classes },
     el('input', {
       type: 'checkbox', id, checked: Boolean(task.done),
       onchange() { task.done = !task.done; commit(); document.getElementById(id)?.focus(); },
     }),
     el('label', { htmlFor: id }, task.text, el('small', { textContent: meta.join(' · ') })),
+    button(task.important ? '★' : '☆', 'icon star', () => { task.important = !task.important; commit(); },
+      { 'aria-label': 'Important: ' + task.text, 'aria-pressed': String(Boolean(task.important)), title: 'Important' }),
+    !task.done && button('⏰', 'icon', () => { state.postpone = state.postpone === task.id ? null : task.id; render(); },
+      { 'aria-label': 'Postpone task: ' + task.text, title: 'Postpone' }),
     button('✎', 'icon', () => { state.editTask = task.id; render(); }, { 'aria-label': 'Edit task: ' + task.text }),
-    button('✕', 'icon danger', () => { tasks = tasks.filter(t => t !== task); commit(); }, { 'aria-label': 'Delete task: ' + task.text }));
+    button('✕', 'icon danger', () => { tasks = tasks.filter(t => t !== task); commit(); }, { 'aria-label': 'Delete task: ' + task.text }),
+    state.postpone === task.id && !task.done && postponeMenu(task));
 }
 
+// Unfinished important tasks come first.
+const rank = t => (t.important && !t.done ? 0 : 1);
 const taskList = (items, emptyText) => items.length
-  ? el('ul', { className: 'list' }, ...items.map(taskItem))
+  ? el('ul', { className: 'list' }, ...[...items].sort((a, b) => rank(a) - rank(b)).map(taskItem))
   : el('p', { className: 'empty', textContent: emptyText });
 
 function dayPanel() {
@@ -354,7 +386,7 @@ function render() {
 
 document.querySelectorAll('[data-view]').forEach(b => b.addEventListener('click', () => {
   state.view = b.dataset.view;
-  state.editTask = state.editNote = null;
+  state.editTask = state.editNote = state.postpone = null;
   render();
 }));
 
