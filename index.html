@@ -1,10 +1,10 @@
 <!doctype html>
-<html lang="en">
+<html lang="en" data-theme="dark">
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>TaskFlow | To-Do List</title>
-  <meta name="description" content="A simple to-do list that saves your tasks in your browser.">
+  <title>TaskFlow | Planner</title>
+  <meta name="description" content="A to-do planner with week view, sections, notes and calendar, saved in your browser.">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;700;800&display=swap" rel="stylesheet">
@@ -12,36 +12,29 @@
   <script src="js/app.js" defer></script>
 </head>
 <body>
-  <main class="app">
-    <header class="app-header">
+  <aside class="sidebar">
+    <p class="brand">Task<span>Flow</span></p>
+    <nav aria-label="Views">
+      <button type="button" data-view="week">🗓️ <span>Week</span></button>
+      <button type="button" data-view="tasks">✅ <span>Tasks</span></button>
+      <button type="button" data-view="notes">📝 <span>Notes</span></button>
+      <button type="button" data-view="calendar">📅 <span>Calendar</span></button>
+      <button type="button" data-view="settings">⚙️ <span>Settings</span></button>
+    </nav>
+  </aside>
+
+  <main>
+    <header class="topbar">
       <div>
-        <h1>Task<span>Flow</span></h1>
-        <p id="today" class="muted"></p>
+        <h1 id="title"></h1>
+        <p id="subtitle" class="muted" role="status"></p>
       </div>
-      <p class="counter"><strong id="percent">0%</strong> done</p>
+      <div class="overall">
+        <p><strong id="percent">0%</strong> done</p>
+        <div class="bar"><span id="overall-bar"></span></div>
+      </div>
     </header>
-
-    <div class="progress" aria-hidden="true"><span id="bar"></span></div>
-
-    <form id="task-form" class="add">
-      <label class="sr-only" for="task-input">New task</label>
-      <input id="task-input" type="text" placeholder="What do you need to do?" maxlength="120" autocomplete="off" required>
-      <button type="submit" class="btn-add">Add</button>
-    </form>
-
-    <div class="filters" role="group" aria-label="Filter tasks">
-      <button type="button" data-filter="all" aria-pressed="true">All</button>
-      <button type="button" data-filter="active" aria-pressed="false">Active</button>
-      <button type="button" data-filter="done" aria-pressed="false">Completed</button>
-    </div>
-
-    <ul id="list" class="list"></ul>
-    <p id="empty" class="empty"></p>
-
-    <footer class="app-footer">
-      <p id="left" class="muted" role="status"></p>
-      <button type="button" id="clear" class="link">Clear completed</button>
-    </footer>
+    <div id="view"></div>
   </main>
 </body>
 </html>
